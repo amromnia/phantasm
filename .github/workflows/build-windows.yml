@@ -1,0 +1,41 @@
+
+name: Build Phantasm for Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Install Rust
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Build Phantasm Orchestrator
+        run: |
+          cargo install phantasm-orchestrator --version 1.2.0 --locked --target x86_64-pc-windows-msvc --root "${{ runner.temp }}/phantasm"
+
+      - name: Generate SHA256 checksum
+        shell: pwsh
+        run: |
+          $exe = "${{ runner.temp }}/phantasm/bin/phantasm-orchestrator.exe"
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+          "$hash  phantasm-orchestrator.exe" | Set-Content "${{ runner.temp }}/phantasm/bin/SHA256.txt"
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: phantasm-windows-x64
+          path: |
+            ${{ runner.temp }}/phantasm/bin/phantasm-orchestrator.exe
+            ${{ runner.temp }}/phantasm/bin/SHA256.txt
+          retention-days: 14
+          if-no-files-found: error
